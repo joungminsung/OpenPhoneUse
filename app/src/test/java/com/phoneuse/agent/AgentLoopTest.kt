@@ -316,6 +316,42 @@ class AgentLoopTest {
         assertTrue(dev.calls.none { it.startsWith("tap(") || it.startsWith("setText") })
     }
 
+    @Test fun routeMustNotTypeIntoTheOtherCityField() = runTest {
+        // Two fields share the hint "City"; the second holds "Paris", so it is labelled by its text and
+        // "City" uniquely matches the first field. Recording must not name the step "City" (#72).
+        fun city(y: Int, value: String) = button(value, y).copy(
+            className = "android.widget.EditText", editable = true, hint = "City",
+        )
+        val page = snap.copy(roots = listOf(city(100, ""), city(200, "Paris")))
+        fun device() = FakeDeviceController(listOf(page)).apply {
+            snapshotHook = {
+                page.copy(roots = page.roots.map { node ->
+                    if (node in setTextNodes) node.copy(text = "London") else node
+                })
+            }
+        }
+        val task = "Replace the second city with London"
+        val routes = com.phoneuse.memory.InMemoryAppRouteStore()
+        val original = device()
+        val open = call("open_app", """{"package":"com.app"}""")
+        val fill = call("type_text", """{"index":2,"text":"London"}""")
+        val model = FakeModelClient(listOf(turn(open), turn(fill), finish()))
+        val events = routeLoop(model, original, routes)
+            .run(emptyList(), task, observeFirst = false).toList()
+        assertEquals(listOf(200), original.setTextNodes.map { it.bounds.top })
+
+        // Skipping this route is also a valid outcome.
+        val route = events.filterIsInstance<AgentEvent.DeviceTaskDone>().single().route ?: return@runTest
+        val id = routes.addRoute(task, route.actions.toString(), route.slots, route.outline)
+        val run = call("run_route", """{"id":$id,"texts":["London"]}""")
+        val replay = FakeModelClient(listOf(turn(run), finish()))
+        val second = device()
+        routeLoop(replay, second, routes).run(emptyList(), task, observeFirst = false).toList()
+        val output = replay.inputs.last().filterIsInstance<InputItem.FunctionOutput>().first().output
+        val rows = second.setTextNodes.map { it.bounds.top }
+        assertTrue("Replay wrote at y=$rows\n$output", rows.isEmpty() || rows == listOf(200))
+    }
+
     private fun finishStaying() = turn(call("finish", """{"summary":"완료","stay_in_app":true}"""))
 
     @Test fun stayIsDroppedAfterWorkingInsideAnAppWithNothingPlaying() = runTest {
