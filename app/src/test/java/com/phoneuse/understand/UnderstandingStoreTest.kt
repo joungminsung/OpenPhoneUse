@@ -60,6 +60,37 @@ class UnderstandingStoreTest {
         assertEquals("done", status("a"))
     }
 
+    @Test fun updatedRefundNotificationUndoesItsCancellationBeforeReanalysis() {
+        // $100 purchase, $20 refund linked to it: $80 stands. The refund notification's text then
+        // changes under the same key ("(complete)" added); re-analysis must not deduct $20 again.
+        post("buy"); store.noteArrival("buy", now, changed = false)
+        post("refund"); store.noteArrival("refund", now, changed = false)
+        val buy = sql.insert(
+            "INSERT INTO money_events (kind, amount, currency, first_at, last_at, source_count, cancelled_amount) VALUES ('spend', 10000, 'USD', ?, ?, 1, 2000)",
+            listOf(now, now),
+        )
+        sql.exec("UPDATE notification_facts SET status = 'done', kind = 'spend', amount = 10000, currency = 'USD', money_event = ? WHERE key = 'buy'", listOf(buy))
+        sql.exec("UPDATE notification_facts SET status = 'done', kind = 'refund', amount = 2000, currency = 'USD', money_event = ? WHERE key = 'refund'", listOf(buy))
+        post("refund", text = "refund $20 (complete)")
+        store.noteArrival("refund", now + minute, changed = true)
+        assertEquals(0L, sql.query("SELECT cancelled_amount FROM money_events WHERE id = ?", listOf(buy)) { it.long(0) }.single())
+        assertEquals("pending", status("refund"))
+        // Re-analysis re-links the same refund: $20 comes off once, not twice.
+        sql.exec("UPDATE money_events SET cancelled_amount = MIN(amount, cancelled_amount + 2000) WHERE id = ?", listOf(buy))
+        assertEquals(2000L, sql.query("SELECT cancelled_amount FROM money_events WHERE id = ?", listOf(buy)) { it.long(0) }.single())
+    }
+
+    @Test fun updatedUnlinkedRefundDropsItsOwnEvent() {
+        post("refund"); store.noteArrival("refund", now, changed = false)
+        val event = sql.insert(
+            "INSERT INTO money_events (kind, amount, currency, first_at, last_at, source_count) VALUES ('refund', 2000, 'USD', ?, ?, 1)",
+            listOf(now, now),
+        )
+        sql.exec("UPDATE notification_facts SET status = 'done', kind = 'refund', amount = 2000, currency = 'USD', money_event = ? WHERE key = 'refund'", listOf(event))
+        store.noteArrival("refund", now + minute, changed = true)
+        assertEquals(0L, sql.query("SELECT COUNT(*) FROM money_events", emptyList()) { it.long(0) }.single())
+    }
+
     @Test fun batchIsOldestFirstAndLimited() {
         for (i in 0 until 25) { post("k$i", at = now + i); store.noteArrival("k$i", now + i, changed = false) }
         val batch = store.pendingBatch(now + day)

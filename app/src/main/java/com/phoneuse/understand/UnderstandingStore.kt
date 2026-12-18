@@ -19,12 +19,37 @@ class UnderstandingStore(private val sql: SqlPort, private val clock: () -> Long
                 "INSERT INTO notification_facts (key, posted_at, status, ready_at) VALUES (?, ?, '$PENDING', ?)",
                 listOf(key, postedAt, now + FIRST_WAIT_MS),
             )
-            changed -> sql.exec(
+            changed -> sql.transaction {
+                undoRefund(key)
+                sql.exec(
                 "UPDATE notification_facts SET posted_at = ?, status = '$PENDING', ready_at = ?, attempts = 0, kind = NULL, " +
                     "amount = NULL, currency = NULL, merchant = NULL, instrument = NULL, sender = NULL, needs_reply = NULL, " +
                     "summary = NULL, money_event = NULL, parcel_id = NULL, model = NULL, analyzed_at = NULL WHERE key = ?",
                 listOf(postedAt, now + UPDATE_QUIET_MS, key),
-            )
+                )
+            }
+        }
+    }
+
+    /**
+     * A changed notification is analysed again from scratch, so what its old fact did to the money must come off
+     * first: a refund linked to a spend took its amount off that spend's cancelled_amount, and re-linking the
+     * updated text would take it off twice. An unlinked refund made its own event, which goes away (or loses
+     * this source) so the re-analysis does not count it again.
+     */
+    private fun undoRefund(key: String) {
+        val fact = sql.query("SELECT kind, amount, money_event FROM notification_facts WHERE key = ?", listOf(key)) {
+            Triple(it.string(0), it.long(1), it.long(2))
+        }.firstOrNull() ?: return
+        val (kind, amount, eventId) = fact
+        if (kind != NoticeKind.REFUND.wire || amount == null || eventId == null) return
+        val eventKind = sql.query("SELECT kind FROM money_events WHERE id = ?", listOf(eventId)) { it.string(0) }.firstOrNull() ?: return
+        if (eventKind == NoticeKind.SPEND.wire) {
+            sql.exec("UPDATE money_events SET cancelled_amount = MAX(0, cancelled_amount - ?) WHERE id = ?", listOf(amount, eventId))
+        } else {
+            val others = sql.query("SELECT COUNT(*) FROM notification_facts WHERE money_event = ? AND key != ?", listOf(eventId, key)) { it.long(0) ?: 0 }.single()
+            if (others == 0L) sql.exec("DELETE FROM money_events WHERE id = ?", listOf(eventId))
+            else sql.exec("UPDATE money_events SET source_count = MAX(0, source_count - 1) WHERE id = ?", listOf(eventId))
         }
     }
 
