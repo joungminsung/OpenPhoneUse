@@ -357,7 +357,7 @@ class ChatCompletionsClient(
         fun turn(): ModelTurn {
             // As in OpenAiResponsesClient: a filtered answer, or a token limit that left nothing usable, is a final
             // error. Asking again would stop the same way.
-            val nothingUsable = !hasText && calls.values.none { it.name != null }
+            val nothingUsable = text.isBlank() && calls.values.none { it.name != null }
             if (finishReason == "content_filter" || finishReason == "length" && nothingUsable) {
                 throw ModelException(
                     200, "The model stopped early ($finishReason)",

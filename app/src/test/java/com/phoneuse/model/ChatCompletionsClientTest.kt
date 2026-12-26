@@ -336,12 +336,36 @@ class ChatCompletionsClientTest {
         }
     }
 
-    @Test fun aTokenLimitReturnsTheTextItFinished() = runBlocking {
+    @Test fun aTokenLimitThatLeavesOnlyWhitespaceIsAFinalError() = runBlocking {
         server.enqueue(sse(
-            """{"choices":[{"delta":{"content":"part"}}]}""",
+            """{"choices":[{"delta":{"reasoning_content":"thinking"}}]}""",
+            """{"choices":[{"delta":{"content":"\n  "}}]}""",
             """{"choices":[{"delta":{},"finish_reason":"length"}]}""",
         ))
-        assertEquals("part", client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}.text)
+        try {
+            client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}
+            fail("expected ModelException")
+        } catch (e: ModelException) {
+            assertEquals(ModelFailure.STOPPED_EARLY, e.failure)
+            assertEquals("incomplete:length", e.code)
+            assertFalse(e.retryable)
+        }
+    }
+
+    @Test fun aTokenLimitReturnsTheTextItFinished() = runBlocking {
+        server.enqueue(sse(
+            """{"choices":[{"delta":{"content":"\n part "}}]}""",
+            """{"choices":[{"delta":{},"finish_reason":"length"}]}""",
+        ))
+        assertEquals("\n part ", client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}.text)
+    }
+
+    @Test fun aTokenLimitAfterAToolCallReturnsTheCall() = runBlocking {
+        server.enqueue(sse(
+            """{"choices":[{"delta":{"content":"\n","tool_calls":[{"index":0,"id":"c1","function":{"name":"tap","arguments":"{\"index\":1}"}}]}}]}""",
+            """{"choices":[{"delta":{},"finish_reason":"length"}]}""",
+        ))
+        assertEquals("tap", client().next("i", listOf(InputItem.UserText("go")), listOf(tool)) {}.calls.single().name)
     }
 
     @Test fun listsModelsWithoutThePrefix() {
