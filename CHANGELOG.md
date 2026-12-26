@@ -4,6 +4,10 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- A local HTTPS MCP server can receive append_run reports without confirmation when explicitly enabled.
+
 ### Fixed
 
 - With Grok, Gemini or your own server, an answer stopped by a content filter was shown as complete, and a helper whose answer ran out of tokens before it began was reported as done. Both now end with the reason the model stopped.
