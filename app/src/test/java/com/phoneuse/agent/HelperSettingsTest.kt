@@ -41,12 +41,18 @@ class HelperSettingsTest {
 
     private class Outcome(val result: ToolResult, val touches: List<String>, val cards: Int)
 
-    private suspend fun act(page: ScreenSnapshot, tool: String, args: String, fromHelper: Boolean = true): Outcome {
+    /** [afterCard] is what the screen shows once the card was answered. */
+    private suspend fun act(
+        page: ScreenSnapshot, tool: String, args: String, fromHelper: Boolean = true,
+        afterCard: ScreenSnapshot = page, clickWorks: Boolean = false,
+    ): Outcome {
         val device = FakeDeviceController(listOf(page))
         val gate = FakeUserGate()
+        device.clickWorks = clickWorks
+        device.snapshotHook = { if (gate.confirms.isEmpty()) page else afterCard }
         val result = ToolExecutor(device, gate)
             .execute(InputItem.FunctionCall("c1", tool, declared(tool, args)), TreeCompressor.compress(page), fromHelper)
-        return Outcome(result, device.calls.filter { it.startsWith("tap(") || it.startsWith("longPress(") || it.startsWith("swipe(") },
+        return Outcome(result, device.calls.filter { call -> TOUCHES.any(call::startsWith) },
             gate.confirms.size)
     }
 
@@ -123,5 +129,53 @@ class HelperSettingsTest {
             // Picking several photos or going through filters is the helper's kind of work.
             assertTouched(page(rows, app = "com.app"), "tap", """{"index":$index}""")
         }
+    }
+
+    /** Declared changes of a row that was no switch when the card came up. */
+    private val declaredTouches = listOf(
+        "tap" to """{"index":2,"risk":"change"}""",
+        "tap" to """{"x":300,"y":180,"risk":"change"}""",
+        "long_press" to """{"index":2,"risk":"change"}""",
+        "long_press" to """{"x":300,"y":180,"risk":"change"}""",
+        "swipe" to """{"x1":300,"y1":180,"x2":304,"y2":183,"risk":"change"}""",
+        "batch" to """{"actions":[{"tool":"tap","args":{"target":"Wi-Fi","risk":"change"}}]}""",
+    )
+    private val plainRow = page(row(0, "Wi-Fi", ownLabel = "Wi-Fi"))
+    private val switchRow = page(row(0, "Wi-Fi", switch, ownLabel = "Wi-Fi"))
+
+    @Test fun aSwitchThatAppearsWhileTheCardIsOpenIsLeftAlone() = runTest {
+        val before = TreeCompressor.compress(plainRow)
+        val after = TreeCompressor.compress(switchRow)
+        assertEquals("the index the touches use", 2, before.at(0, 0))
+        assertEquals("the row reads the same", before.fullLabels[2], after.fullLabels[after.at(0, 0)])
+        for ((tool, args) in declaredTouches) for (clickWorks in listOf(true, false)) {
+            assertKeptAfterCard(plainRow, switchRow, tool, args, clickWorks)
+        }
+    }
+
+    @Test fun aRowThatBecomesASwitchWhileTheCardIsOpenIsLeftAlone() = runTest {
+        // Compose: the same plain View, now checkable. A sideways swipe did not drag anything before.
+        val plain = row(0, "Wi-Fi", ownLabel = "Wi-Fi").copy(className = "android.view.View", children = emptyList())
+        val before = page(plain, app = "com.app")
+        val after = page(plain.copy(checkable = true), app = "com.app")
+        val sideways = "swipe" to """{"x1":900,"y1":180,"x2":300,"y2":184,"risk":"change"}"""
+        for ((tool, args) in declaredTouches + sideways) for (clickWorks in listOf(true, false)) {
+            assertKeptAfterCard(before, after, tool, args, clickWorks)
+        }
+    }
+
+    private suspend fun assertKeptAfterCard(before: ScreenSnapshot, after: ScreenSnapshot, tool: String, args: String, clickWorks: Boolean) {
+        val o = act(before, tool, args, afterCard = after, clickWorks = clickWorks)
+        assertEquals("$tool $args asked", 1, o.cards)
+        assertEquals("$tool $args", emptyList<String>(), o.touches)
+        assertTrue("$tool $args: ${o.result.output}", "touching that can change a setting" in o.result.output)
+        // The same card on a row that stayed as it was, and the main model's own change, still go through once.
+        assertEquals("$tool $args on the same row", 1, act(before, tool, args, clickWorks = clickWorks).touches.size)
+        assertEquals("$tool $args by the main model", 1,
+            act(before, tool, args, fromHelper = false, afterCard = after, clickWorks = clickWorks).touches.size)
+    }
+
+    private companion object {
+        val TOUCHES = listOf("click", "tap(", "longPress(", "swipe(")
     }
 }

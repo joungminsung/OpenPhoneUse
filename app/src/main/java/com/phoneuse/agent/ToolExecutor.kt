@@ -748,6 +748,8 @@ class ToolExecutor(
                 if (guard != null && (!guardMatches(guard, now) || now.elements[t.index]?.visibleToUser != true ||
                         findLabel(args.requireStr("target"), now, exact = true) != t.index)) throw StaleTarget(now)
                 if (targetCheck != null && (t.index == null || targetCheck(now) != t.index)) throw StaleTarget(now)
+                // The row can look the same and still have become a switch while the card was up.
+                if (now !== before) keepSettings(t, now)
                 learnableTap = trail != null && gate == Gate.PASSED && args.str("risk").let { it == null || it == "none" } &&
                     args.bool("user_authorized") != true && t.index?.let { now.elements[it] }?.let { !containsPrivateField(it) && !systemWindow(it.windowId) } == true
                 actedOn = now
@@ -832,15 +834,20 @@ class ToolExecutor(
                 if (asTap || !harmless) checkPoint(x1, y1, need(aimed), now, harmless)
                 else if (!sameView(need(aimed), now)) throw StaleTarget(now)
                 val start = pointTarget(x1, y1, now)
-                // A sideways one drags the switch it starts on.
-                val drags = abs(x2 - x1) > abs(y2 - y1) && now.elements[start.index]?.checkable == true
-                if (asTap || drags) keepSettings(start, now)
+                fun keepSettingsOn(screen: CompressedScreen) {
+                    val from = pointTarget(x1, y1, screen)
+                    // A sideways one drags the switch it starts on.
+                    val drags = abs(x2 - x1) > abs(y2 - y1) && screen.elements[from.index]?.checkable == true
+                    if (asTap || drags) keepSettings(from, screen)
+                }
+                keepSettingsOn(now)
                 val gate = allowed(tool, start.index, now, args)
                 if (gate == Gate.DENIED) return null
                 if (gate != Gate.PASSED && !sameContact(x1, y1, now, checkNotNull(lastRead).screen)) throw StaleTarget(checkNotNull(lastRead).screen)
                 // Even after a confirmation, validate the exact frame used to choose a sequence.
                 if (targetCheck != null && targetCheck(lastRead?.screen ?: now) == null)
                     throw StaleTarget(lastRead?.screen ?: now)
+                if (gate != Gate.PASSED) keepSettingsOn(checkNotNull(lastRead).screen)
                 checkInstruction()
                 if (!device.swipe(x1, y1, x2, y2, duration)) throw StepFail("$tool failed")
             }
