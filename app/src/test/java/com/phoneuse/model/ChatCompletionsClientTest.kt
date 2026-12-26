@@ -306,6 +306,44 @@ class ChatCompletionsClientTest {
         }
     }
 
+    @Test fun aFilteredAnswerIsAFinalErrorWithItsReason() = runBlocking {
+        server.enqueue(sse(
+            """{"choices":[{"delta":{"content":"Here is the"}}]}""",
+            """{"choices":[{"delta":{},"finish_reason":"content_filter"}]}""",
+        ))
+        try {
+            client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}
+            fail("expected ModelException")
+        } catch (e: ModelException) {
+            assertEquals(ModelFailure.STOPPED_EARLY, e.failure)
+            assertEquals("incomplete:content_filter", e.code)
+            assertFalse(e.retryable)
+        }
+    }
+
+    @Test fun aTokenLimitThatLeavesNoAnswerIsAFinalError() = runBlocking {
+        server.enqueue(sse(
+            """{"choices":[{"delta":{"reasoning_content":"thinking"}}]}""",
+            """{"choices":[{"delta":{},"finish_reason":"length"}]}""",
+        ))
+        try {
+            client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}
+            fail("expected ModelException")
+        } catch (e: ModelException) {
+            assertEquals(ModelFailure.STOPPED_EARLY, e.failure)
+            assertEquals("incomplete:length", e.code)
+            assertFalse(e.retryable)
+        }
+    }
+
+    @Test fun aTokenLimitReturnsTheTextItFinished() = runBlocking {
+        server.enqueue(sse(
+            """{"choices":[{"delta":{"content":"part"}}]}""",
+            """{"choices":[{"delta":{},"finish_reason":"length"}]}""",
+        ))
+        assertEquals("part", client().next("i", listOf(InputItem.UserText("go")), emptyList()) {}.text)
+    }
+
     @Test fun listsModelsWithoutThePrefix() {
         server.enqueue(MockResponse().setBody("""{"data":[{"id":"models/gemini-x"},{"id":"grok-y"}]}"""))
         assertEquals(listOf("gemini-x", "grok-y"), ChatCompletionsClient.listModels(endpoint(), "test-key", http))
