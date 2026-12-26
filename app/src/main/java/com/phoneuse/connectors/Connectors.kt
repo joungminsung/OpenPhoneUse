@@ -45,14 +45,14 @@ class Connectors(
     val registry = McpRegistry(clientFor = { server -> McpClient(http, server.url, token = { tokenFor(server.id) }) })
 
     /** This run's connector tools, or null when none is connected. Servers that do not answer are skipped. */
-    suspend fun forRun(): ConnectorTools? {
+    suspend fun forRun(allowRoutineSend: Boolean = false): ConnectorTools? {
         store.load()
         val servers = store.servers.value.filter { it.enabled }
         val googleOn = store.google.value?.connected == true
         if (servers.isEmpty() && !googleOn) return null
         val mcp = registry.tools(servers) { server, e -> log("MCP ${server.name}: ${e.message}") }
         if (mcp.isEmpty() && !googleOn) return null
-        return RunTools(mcp, if (googleOn) googleTools else null)
+        return RunTools(mcp, if (googleOn) googleTools else null, allowRoutineSend)
     }
 
     /** Adds a server (by URL, optionally a pasted bearer token) and checks it answers; returns its tool count. */
@@ -150,9 +150,9 @@ class Connectors(
     }
 
     /** One run's view: MCP tools by exposed name, plus the Google tools when connected. */
-    private inner class RunTools(mcp: List<ExposedTool>, private val google: GoogleTools?) : ConnectorTools {
+    private inner class RunTools(mcp: List<ExposedTool>, private val google: GoogleTools?, allowRoutineSend: Boolean) : ConnectorTools {
         private val byName = mcp.associateBy { it.exposedName }
-        override val specs: List<ToolSpec> = mcp.map { it.spec } + google?.specs.orEmpty()
+        override val specs: List<ToolSpec> = mcp.map { it.spec } + google?.specs(allowRoutineSend).orEmpty()
 
         override fun handles(name: String): Boolean = name in byName || (google != null && name in google.names)
 

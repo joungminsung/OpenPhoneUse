@@ -123,6 +123,7 @@ class ToolExecutor(
     private val historyTainted: Boolean = false,
     /** A routine run's saved message: user_authorized then skips SEND only for exactly it (see [FixedSend]). */
     val fixedSend: FixedSend? = null,
+    routineMail: FixedSend? = null,
     /** The app context, for modules that read the phone themselves (see [ToolDeps.context]); null in unit tests. */
     appContext: android.content.Context? = null,
     /** How this run's model takes screenshots and names points on them. */
@@ -135,10 +136,12 @@ class ToolExecutor(
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
      * confirmation: a card is skipped only while the switch is off, the user wrote the request, the history is clean
      * and this run has not read third-party text so far (a screen, a notification, a mail). A routine run ignores the
-     * switch (its only skip is its own [fixedSend] match; the runner also passes confirmSend for every routine).
+     * switch and uses only its own saved permissions.
      */
-    private val confirming: UserGate = ConfirmPolicyGate(gate) {
-        confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null
+    private val confirming: UserGate = ConfirmPolicyGate(gate, routineSend = {
+        routineMail?.takeIf { !thirdPartySeen && !helperCall && fixedSend == null }
+    }) {
+        confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null || routineMail != null
     }
     /** Third-party text entered this run itself (history aside). */
     @Volatile private var runThirdParty = false

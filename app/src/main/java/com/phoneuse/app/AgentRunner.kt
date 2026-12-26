@@ -458,8 +458,9 @@ class AgentRunner(
                 guarded("saving a user update") { chats.addMessage(id, MessageRole.USER, change) }
             }
             // Tools of connected services; a connector that fails is skipped, never the whole run.
+            val routineMail = routine?.routineMail?.takeIf { source == Source.ROUTINE }
             val connectorTools = try {
-                connectors?.forRun()
+                connectors?.forRun(routineMail != null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -549,6 +550,7 @@ class AgentRunner(
                     confirmSend = settings.confirmSend.first() || source == Source.ROUTINE,
                     screenshots = images,
                     fixedSend = routine?.fixedSend,
+                    routineMail = routineMail,
                     appContext = context,
                     vision = vision,
                 ).also {

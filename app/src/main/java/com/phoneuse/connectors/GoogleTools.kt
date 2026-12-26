@@ -2,6 +2,7 @@ package com.phoneuse.connectors
 
 import com.phoneuse.i18n.tr
 import com.phoneuse.agent.ActionFact
+import com.phoneuse.agent.ConfirmPolicyGate
 import com.phoneuse.agent.ToolResult
 import com.phoneuse.agent.UserGate
 import com.phoneuse.cards.DraftCard
@@ -37,14 +38,16 @@ import java.util.Base64
 
 /**
  * The Google connector's tools: gmail_search, gmail_read, gmail_draft, gmail_send, drive_search, drive_read_text.
- * gmail_draft only saves a draft (and shows the draft card); gmail_send always asks SEND first and then sends via
+ * gmail_draft only saves a draft (and shows the draft card); gmail_send checks SEND first and then sends via
  * drafts.send, reusing the draft gmail_draft made for the same mail.
  */
 class GoogleTools(private val api: GoogleApi) {
     /** Drafts this process created, by (to, subject, body), so [send] sends that same draft. */
     private val drafts = LinkedHashMap<Triple<String, String, String>, String>()
 
-    val specs: List<ToolSpec> = listOf(
+    val specs: List<ToolSpec> = specs(false)
+
+    fun specs(allowRoutineSend: Boolean): List<ToolSpec> = listOf(
         spec(
             "gmail_search",
             "Search the user's Gmail (connected Google account). q uses Gmail search syntax, e.g. \"from:kim newer_than:7d\", " +
@@ -62,11 +65,13 @@ class GoogleTools(private val api: GoogleApi) {
         ),
         spec(
             "gmail_send",
-            "Send an email from the user's Gmail. The app always asks the user to confirm first. Use it when the user " +
+            "Send an email from the user's Gmail. " +
+                (if (allowRoutineSend) "Only the exact saved recipient and body with no subject can skip confirmation. " else "The app always asks the user to confirm first. ") + "Use it when the user " +
                 "asks to send (for example after a draft card's 보내기); pass the same to, subject and body as the draft.",
             "to" to "Recipient email address(es), comma separated.",
             "subject" to "Subject.",
             "body" to "Plain-text body.",
+            allowRoutineSend = allowRoutineSend,
         ),
         spec(
             "drive_search",
@@ -130,11 +135,14 @@ class GoogleTools(private val api: GoogleApi) {
         } else {
             flat.take(BODY_PREVIEW_CHARS) + tr("… (${flat.length - BODY_PREVIEW_CHARS} more characters)", "… (${flat.length - BODY_PREVIEW_CHARS}자 더 있음)")
         }
-        if (!gate.confirm(RiskCategory.SEND, tr("Send mail: $to · \"${subject.take(PREVIEW_CHARS)}\" — \"$preview\"", "메일 보내기: $to · \"${subject.take(PREVIEW_CHARS)}\" — \"$preview\""))) {
+        val approved = (gate as? ConfirmPolicyGate)?.permitsRoutineMail(to, subject, body) == true
+        if (!approved && !gate.confirm(RiskCategory.SEND, tr("Send mail: $to · \"${subject.take(PREVIEW_CHARS)}\" — \"$preview\"", "메일 보내기: $to · \"${subject.take(PREVIEW_CHARS)}\" — \"$preview\""))) {
             return ToolResult("CANCELLED by user", null, null, null, fact = ActionFact.Declined)
         }
         val key = Triple(to, subject, body)
-        val draftId = synchronized(drafts) { drafts.remove(key) } ?: api.createDraft(to, subject, body)
+        // A previously saved draft could have been edited outside the app.
+        val existing = if (approved) null else synchronized(drafts) { drafts.remove(key) }
+        val draftId = existing ?: api.createDraft(to, subject, body)
         val messageId = api.sendDraft(draftId)
         return ok("OK: 메일을 보냈어요${messageId?.let { " (message_id $it)" }.orEmpty()}")
     }
@@ -158,12 +166,16 @@ class GoogleTools(private val api: GoogleApi) {
         /** A mail body longer than this is shown cut, with the count of characters left out. */
         const val BODY_PREVIEW_CHARS = 4_000
 
-        fun spec(name: String, description: String, vararg props: Pair<String, String>) = ToolSpec(
+        fun spec(name: String, description: String, vararg props: Pair<String, String>, allowRoutineSend: Boolean = false) = ToolSpec(
             name,
             "[Google connector] $description",
             buildJsonObject {
                 put("type", "object")
                 putJsonObject("properties") {
+                    if (allowRoutineSend) putJsonObject("user_authorized") {
+                        put("type", "boolean")
+                        put("description", "True only if the user specified the exact recipient and message.")
+                    }
                     for ((k, d) in props) putJsonObject(k) {
                         put("type", "string")
                         put("description", d)
