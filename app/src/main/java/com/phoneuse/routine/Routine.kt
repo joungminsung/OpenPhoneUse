@@ -98,8 +98,9 @@ data class Routine(
     val cooldownFrom: Long? = null,
     val lastResult: String? = null,
     val conversationId: Long? = null,
+    val allowCleanSend: Boolean = false,
     val sendWithoutConfirm: Boolean = false,
-    /** With [sendWithoutConfirm]: the one recipient and text that may go out without the card. */
+    /** With [sendWithoutConfirm] or [allowCleanSend]: the one recipient and text that may go out without the card. */
     val sendTo: String? = null,
     val sendBody: String? = null,
     val sentence: String? = null,
@@ -107,7 +108,7 @@ data class Routine(
     val cardKey: String? = null,
     val safety: RoutineSafety = RoutineSafety.STANDARD,
 ) {
-    /** The saved message a run may send without the confirm card; null = every send confirms. */
+    /** The saved on-screen message. Gmail authorization is checked separately. */
     val fixedSend: com.phoneuse.agent.FixedSend?
         get() {
             val to = sendTo?.trim().orEmpty()

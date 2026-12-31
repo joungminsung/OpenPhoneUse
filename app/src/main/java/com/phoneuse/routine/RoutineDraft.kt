@@ -61,6 +61,7 @@ data class RoutineDraft(
     val notifyText: String = "",
     val appPackage: String = "",
     val appLabel: String = "",
+    val allowCleanSend: Boolean = false,
     val sendWithoutConfirm: Boolean = false,
     val sendTo: String = "",
     val sendBody: String = "",
@@ -97,6 +98,7 @@ data class RoutineDraft(
         val t = sketchTrigger()
         val a = sketchAction()
         val skipConfirm = sendWithoutConfirm && action == ActionKind.ASK
+        val mail = allowCleanSend && action == ActionKind.ASK && !skipConfirm
         val old = base?.conditions ?: Conditions()
         val conditions = old.copy(
             days = if (weekdaysOnly) WEEKDAYS else old.days?.takeIf { it != WEEKDAYS },
@@ -108,10 +110,11 @@ data class RoutineDraft(
             trigger = t,
             conditions = conditions,
             action = a,
+            allowCleanSend = mail,
             sendWithoutConfirm = skipConfirm,
             safety = safety,
-            sendTo = sendTo.trim().takeIf { skipConfirm },
-            sendBody = sendBody.trim().takeIf { skipConfirm },
+            sendTo = sendTo.trim().takeIf { skipConfirm || mail },
+            sendBody = sendBody.trim().takeIf { skipConfirm || mail },
             sentence = sentence ?: base?.sentence,
         )
     }
@@ -138,7 +141,7 @@ data class RoutineDraft(
             ActionKind.NOTIFY -> if (notifyText.isBlank()) return tr("Write the notification text", "알림으로 보낼 내용을 적어 주세요")
             ActionKind.OPEN_APP -> if (appPackage.isBlank()) return tr("Choose the app to open", "열 앱을 골라 주세요")
         }
-        if (sendWithoutConfirm && action == ActionKind.ASK && (sendTo.isBlank() || sendBody.isBlank())) {
+        if ((sendWithoutConfirm || allowCleanSend) && action == ActionKind.ASK && (sendTo.isBlank() || sendBody.isBlank())) {
             return tr("To send without confirming, enter a recipient and a message", "확인 없이 보내려면 받는 사람과 보낼 내용을 적어 주세요")
         }
         return null
@@ -200,6 +203,7 @@ data class RoutineDraft(
                 weekdaysOnly = r.conditions.days == WEEKDAYS,
                 cooldownMin = r.conditions.cooldownMin,
                 onlyUnlocked = r.conditions.onlyWhenUnlocked,
+                allowCleanSend = r.allowCleanSend,
                 sendWithoutConfirm = r.sendWithoutConfirm,
                 safety = r.safety,
                 sendTo = r.sendTo.orEmpty(),

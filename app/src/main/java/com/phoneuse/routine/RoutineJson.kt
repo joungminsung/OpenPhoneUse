@@ -83,6 +83,7 @@ object RoutineJson {
             cooldownFrom = (o.long("cooldown_from") ?: o.long("last_run_at"))?.takeIf { it > 0 },
             lastResult = o.str("last_result"),
             conversationId = o.long("conversation_id"),
+            allowCleanSend = o.bool("allow_clean_send") ?: false,
             sendWithoutConfirm = o.bool("send_without_confirm") ?: false,
             // Stored routines predating this option keep their behavior until the user opts in.
             safety = if ("safety" !in o) RoutineSafety.OFF
@@ -219,6 +220,7 @@ object RoutineJson {
         put("cooldown_from", r.cooldownFrom ?: 0L)
         r.lastResult?.let { put("last_result", it) }
         r.conversationId?.let { put("conversation_id", it) }
+        if (r.allowCleanSend) put("allow_clean_send", true)
         put("send_without_confirm", r.sendWithoutConfirm)
         put("safety", r.safety.name)
         r.sendTo?.let { put("send_to", it) }

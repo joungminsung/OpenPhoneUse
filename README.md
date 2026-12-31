@@ -96,6 +96,8 @@ Sign in with your ChatGPT plan, or bring a key for OpenAI, Claude, Gemini, Grok 
 
 Say *"when I get to work, go silent"* and it becomes a routine. It can start at a time, at a place, on a notification, when a device connects, or before a calendar event.
 
+You can let a routine send a Gmail message without a subject when the recipient and body exactly match the saved values. This is off by default. Notification and calendar triggers, reading outside content, and SMS still require confirmation.
+
 ## Skydive: talk while it watches
 
 <p align="center">
