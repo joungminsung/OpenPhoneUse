@@ -2,6 +2,12 @@
 
 All notable changes to OpenPhoneUse are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The Android package id is `com.phoneuse`.
 
+## [Unreleased]
+
+### Added
+
+- A local HTTPS MCP server can receive append_run reports without confirmation when explicitly enabled.
+
 ## [1.0.0-beta.2] - 2026-12-31
 
 This is a pre-release for Android 11 and later. Install it over Beta 1 to keep your settings. The stable download remains 0.0.10.
