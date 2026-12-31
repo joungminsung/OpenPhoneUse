@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Runs Android's SpeechRecognizer without the system dialog and exposes what the mic UI draws as [state].
+ * Runs Android speech recognition or an explicitly selected transcription endpoint and exposes what the mic UI draws as [state].
  * The recognised text goes to [onText] once per session. Main thread only; call [destroy] when the UI goes.
  */
 class VoiceRecognizer(
@@ -33,6 +33,7 @@ class VoiceRecognizer(
     val state: StateFlow<VoiceState> = _state.asStateFlow()
 
     private val main = Handler(Looper.getMainLooper())
+    private var recording: SttRecording? = null
     private var recognizer: SpeechRecognizer? = null
     private var recognizerEngine: VoiceEngine? = null
 
@@ -50,13 +51,27 @@ class VoiceRecognizer(
      * early the recognition service ends an utterance. A screen that sends what it hears without a tap passes
      * [SERVICE_PAUSE]: it then ends when the service does, a second or two after the last word.
      */
-    fun start(
+    internal fun start(
         languageTag: String,
         waitSeconds: Int = SettingsStore.DEFAULT_DICTATION_WAIT_SECONDS,
         pauseSeconds: Int = waitSeconds,
+        endpoint: SttEndpoint? = null,
     ) {
+        recording?.cancel()
+        recording = null
         val deadlineMs = SystemClock.uptimeMillis() + DictationFlow.MAX_SESSION_MS
-        begin(VoiceStart(languageTag, waitSeconds, pauseSeconds, deadlineMs))
+        val start = VoiceStart(languageTag, waitSeconds, pauseSeconds, deadlineMs)
+        if (endpoint == null) return begin(start)
+        val id = ++session
+        main.removeCallbacksAndMessages(null)
+        releaseRecognizer()
+        emit(VoiceEvent.Start)
+        recording = SttRecording(endpoint, start, { if (session == id) emit(it) }, onAudioActivity) {
+            if (session == id) {
+                recording = null
+                finish(listOf(it))
+            }
+        }
     }
 
     private fun begin(start: VoiceStart) {
@@ -95,6 +110,7 @@ class VoiceRecognizer(
     fun stop() {
         if (!_state.value.listening) return
         emit(VoiceEvent.EndOfSpeech)
+        recording?.let { it.stop(); return }
         awaitFinal()
         dictation?.stop()
     }
@@ -112,6 +128,8 @@ class VoiceRecognizer(
 
     /** Cancel: drop what was heard. */
     fun cancel() {
+        recording?.cancel()
+        recording = null
         session++
         main.removeCallbacksAndMessages(null)
         dictation?.close()

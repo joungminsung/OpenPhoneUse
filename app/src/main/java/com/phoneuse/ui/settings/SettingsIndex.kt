@@ -83,6 +83,7 @@ object SettingsIndex {
         SettingEntry("notify.quiet", SettingsDest.NOTIFICATIONS, "Quiet hours", "방해하지 않는 시간", listOf("do not disturb", "방해 금지", "night", "밤")),
         SettingEntry("notify.system", SettingsDest.NOTIFICATIONS, "Notification settings", "알림 설정", listOf("sound", "소리", "vibration", "진동")),
         // Voice
+        SettingEntry("voice.stt", SettingsDest.VOICE, "Speech recognition", "음성 인식", listOf("STT", "Whisper", "transcription", "받아쓰기")),
         SettingEntry("voice.language", SettingsDest.VOICE, "Speak by voice", "음성으로 말하기", listOf("language", "언어", "dictation", "받아쓰기")),
         SettingEntry("voice.wait", SettingsDest.VOICE, "Dictation wait time", "받아쓰기 대기 시간", listOf("pause", "mic", "마이크")),
         SettingEntry("voice.readAloud", SettingsDest.VOICE, "Read answers aloud", "답 소리 내어 읽기", listOf("tts", "speak", "읽어")),

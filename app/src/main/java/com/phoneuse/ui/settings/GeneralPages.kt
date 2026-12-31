@@ -164,6 +164,7 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
         Section(tr("Speaking to it", "말로 부탁하기"))
         Group {
             NavRow(PuIcons.Mic, tr("Speak by voice", "음성으로 말하기"), label(VOICE_LABELS, voice), onClick = { choice = Choice.VOICE }, first = true, anchor = "voice.language")
+            TranscriptionRow(settings)
             NavRow(PuIcons.Clock, tr("Dictation wait time", "받아쓰기 대기 시간"), label(DICTATION_WAIT_LABELS, dictationWait), onClick = { choice = Choice.DICTATION_WAIT }, anchor = "voice.wait")
         }
         Section(tr("It speaks", "읽어 주기"))

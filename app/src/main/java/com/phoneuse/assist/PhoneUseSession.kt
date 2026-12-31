@@ -369,7 +369,16 @@ private fun AssistSheet(
             suggestions = loadSuggestions()
             loadingIdeas = false
         } else {
-            val mayListen = { canListenOnOpen(action, voice.engine != VoiceEngine.Dialog) }
+            val endpoint = try {
+                AppGraph.settings.sttEndpoint()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice = com.phoneuse.voice.VoiceError.TRANSCRIPTION.message
+                suggestions = AssistSuggestions.NONE
+                return@LaunchedEffect
+            }
+            val mayListen = { canListenOnOpen(action, endpoint != null || voice.engine != VoiceEngine.Dialog) }
             if (mayListen()) {
                 // The microphone opens once the sheet has focus. If focus never arrives, the editor opens instead.
                 withTimeoutOrNull(FOCUS_WAIT_MS) { snapshotFlow { windowInfo.isWindowFocused }.first { it } }
@@ -377,7 +386,7 @@ private fun AssistSheet(
                 val language = AppGraph.voiceLanguageNow()
                 val wait = savedWait.await()
                 if (!inputChosen && windowInfo.isWindowFocused && mayListen()) {
-                    voice.start(speechLanguageTag(language, Locale.getDefault()), wait, VoiceRecognizer.SERVICE_PAUSE)
+                    voice.start(speechLanguageTag(language, Locale.getDefault()), wait, VoiceRecognizer.SERVICE_PAUSE, endpoint)
                 }
             }
             suggestions = AssistSuggestions.NONE

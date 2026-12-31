@@ -18,7 +18,8 @@ OpenPhoneUse is a free, open-source app that lets an AI you choose operate your 
 | **OpenAI, if you use Skydive** | Live video of the screen of your other apps, and microphone audio while you talk | Only during a Skydive session you start. Nothing is sent while OpenPhoneUse itself is on screen. See [SKYDIVE.md](SKYDIVE.md) |
 | **Google, if you turn on Gemini Live** (experimental, off by default) | Images of the screen and microphone audio | Only during a Gemini Live session you start |
 | **OpenStreetMap** | Place searches and the map areas you view | When a place or map is shown |
-| **Your phone's speech service** | What you say when you use voice input. Depending on the phone, it may be an online service | When you use the microphone in the app |
+| **Your phone's speech service** | Dictation may use an online service depending on the phone | By default, when you use voice input |
+| **Your configured transcription server** | A WAV recording of up to one minute, the model, language if available and optional separate API key. The app holds audio in memory only. The server's retention policy applies. | Only if you enable an external HTTPS endpoint in Settings → Voice → Speech recognition. This includes side-button dictation. Choose a server you trust because the assistant may act on the returned text immediately. Saving the system option removes the stored endpoint and key. |
 | **Services you connect yourself** (connectors such as Google or Notion) | What a task sends to them | When a task uses that connector |
 | **The OpenPhoneUse developer** | Nothing | Never |
 

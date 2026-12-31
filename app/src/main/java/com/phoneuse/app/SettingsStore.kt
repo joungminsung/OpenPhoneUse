@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.phoneuse.voice.SttEndpoint
+import kotlinx.serialization.json.Json
 import com.phoneuse.agent.AnswerLength
 import com.phoneuse.agent.DEFAULT_STEP_LIMIT
 import com.phoneuse.agent.Personalization
@@ -228,6 +230,17 @@ class SettingsStore internal constructor(
     suspend fun setPlanPausedUntil(v: Long) {
         store.edit { it[PLAN_PAUSED_UNTIL] = v }
     }
+
+    internal val externalStt = store.data.map { it[secretKey(STT)] != null }
+
+    internal suspend fun sttEndpoint(): SttEndpoint? {
+        val sealed = store.data.first()[secretKey(STT)] ?: return null
+        // An unreadable setting must not silently route audio to a different service.
+        return Json.decodeFromString<SttEndpoint>(checkNotNull(openSecret(sealed)))
+    }
+
+    internal suspend fun setSttEndpoint(endpoint: SttEndpoint?) =
+        writeSecret(STT, endpoint?.let { Json.encodeToString(it) })
 
     suspend fun readSecret(key: String): String? {
         if (key == KEY_API) migratePlaintextApiKey()
@@ -497,6 +510,7 @@ class SettingsStore internal constructor(
         private inline fun <reified E : Enum<E>> enumOf(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
 
+        private const val STT = "voice_transcription"
         private fun secretKey(name: String) = stringPreferencesKey("secret_$name")
     }
 }

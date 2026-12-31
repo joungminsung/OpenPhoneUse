@@ -35,6 +35,7 @@ import com.phoneuse.voice.VoicePhase
 import com.phoneuse.voice.VoiceRecognizer
 import com.phoneuse.voice.VoiceState
 import com.phoneuse.voice.speechLanguageTag
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -151,6 +152,7 @@ fun rememberVoiceInput(
         job != null
     }
     DisposableEffect(recognizer) { onDispose { pending[0]?.cancel(); pending[0] = null } }
+    lateinit var requestPermission: () -> Unit
     val listen = {
         pending[0]?.cancel()
         pending[0] = scope.launch {
@@ -160,11 +162,20 @@ fun rememberVoiceInput(
                 val savedWait = async { AppGraph.dictationWaitNow() }
                 speechLanguageTag(savedLanguage.await(), Locale.getDefault()) to savedWait.await()
             }
+            val endpoint = try {
+                AppGraph.settings.sttEndpoint()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                pending[0] = null
+                recognizer.fail(VoiceError.TRANSCRIPTION)
+                return@launch
+            }
             val pause = if (sendsWithoutTap) VoiceRecognizer.SERVICE_PAUSE else wait
             pending[0] = null
             // A permission dialog or settings read can outlive its input or its dock session.
             if (!latestCanStart()) return@launch
-            if (recognizer.engine == VoiceEngine.Dialog) {
+            if (endpoint == null && recognizer.engine == VoiceEngine.Dialog) {
                 try {
                     latestExternalUi(true)
                     // The system dialog decides by itself when the speaker has finished, as it did before.
@@ -173,8 +184,10 @@ fun rememberVoiceInput(
                     latestExternalUi(false)
                     recognizer.fail(VoiceError.UNAVAILABLE)
                 }
+            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermission()
             } else {
-                recognizer.start(language, wait, pause)
+                recognizer.start(language, wait, pause, endpoint)
             }
         }
     }
@@ -185,19 +198,13 @@ fun rememberVoiceInput(
             if (granted) listen() else recognizer.fail(VoiceError.PERMISSION)
         }
     }
-    val begin = {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        // The system dialog records in its own app; only the in-app recognizer needs our microphone permission.
-        if (granted || recognizer.engine == VoiceEngine.Dialog) {
-            listen()
-        } else {
-            latestExternalUi(true)
-            try {
-                permission.launch(Manifest.permission.RECORD_AUDIO)
-            } catch (e: RuntimeException) {
-                latestExternalUi(false)
-                recognizer.fail(VoiceError.PERMISSION)
-            }
+    requestPermission = {
+        latestExternalUi(true)
+        try {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+        } catch (e: RuntimeException) {
+            latestExternalUi(false)
+            recognizer.fail(VoiceError.PERMISSION)
         }
     }
 
@@ -216,7 +223,7 @@ fun rememberVoiceInput(
             latestEnd()
         }
     }
-    return remember(recognizer) { VoiceInput(recognizer, state, begin, { latestEnd() }, cancelPending) }
+    return remember(recognizer) { VoiceInput(recognizer, state, listen, { latestEnd() }, cancelPending) }
 }
 
 /** Chat dictation commits one segment on completion or when the input goes offscreen. */

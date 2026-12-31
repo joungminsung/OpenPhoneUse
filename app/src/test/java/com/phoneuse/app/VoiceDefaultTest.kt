@@ -32,6 +32,32 @@ class VoiceDefaultTest {
     private val prefs = MemoryPrefs()
     private val settings = SettingsStore(prefs, box)
 
+    @Test fun externalSpeechIsOptInAndCanBeRemoved() = runBlocking {
+        assertEquals(null, settings.sttEndpoint())
+        val endpoint = com.phoneuse.voice.SttEndpoint("https://voice.test/v1/audio/transcriptions", "m", "test-key")
+        settings.setSttEndpoint(endpoint)
+        assertEquals(true, settings.externalStt.first())
+        val saved = checkNotNull(settings.sttEndpoint())
+        assertEquals(endpoint.url, saved.url)
+        assertEquals(endpoint.key, saved.key)
+        assertEquals(endpoint.model, saved.model)
+        settings.setSttEndpoint(null)
+        assertEquals(false, settings.externalStt.first())
+        assertEquals(null, settings.sttEndpoint())
+    }
+
+    @Test fun unreadableExternalSettingsNeverSelectSystemRecognition() = runBlocking {
+        val unreadable = SettingsStore(prefs, object : SecretBox {
+            override fun seal(plain: String) = "sealed"
+            override fun open(sealed: String): String? = null
+        })
+        unreadable.setSttEndpoint(com.phoneuse.voice.SttEndpoint("https://voice.test/stt", "m", "test-key"))
+        assertEquals(true, unreadable.externalStt.first())
+        assertEquals(true, runCatching { unreadable.sttEndpoint() }.isFailure)
+        unreadable.setSttEndpoint(null)
+        assertEquals(null, unreadable.sttEndpoint())
+    }
+
     @Test fun freshInstallFollowsTheDevice() = runBlocking {
         assertEquals(VoiceLanguage.SYSTEM, settings.voiceLanguage.first())
     }

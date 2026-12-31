@@ -74,7 +74,7 @@ It lets OpenPhoneUse read what is on your screen and tap for you. That is strong
 
 - **To the AI provider you chose:** your messages, the text and a screenshot of the screens it works on, and whatever the task needs, such as photos, file names, contacts, calendar events, texts, notifications, your location or saved memories.
 - **To OpenStreetMap:** place searches and the map areas you view.
-- **To your phone's speech service:** what you say when you use voice input. Depending on the phone, that service may be online.
+- **Voice input:** By default, your phone’s speech service handles dictation and may use the internet. In Settings → Voice → Speech recognition you can instead choose a trusted OpenAI-compatible HTTPS transcription endpoint. It receives recordings, including side-button dictation, and the assistant may act on its transcript immediately.
 - **To services you connect yourself:** what is sent to them.
 - **To us:** nothing. We have no server.
 

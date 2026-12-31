@@ -28,12 +28,13 @@ enum class VoicePhase {
 
 /** Why listening ended without text, grouped the way the inline message words it. */
 enum class VoiceError {
-    NO_MATCH, NETWORK, BUSY, PERMISSION, LANGUAGE, AUDIO, UNAVAILABLE;
+    NO_MATCH, NETWORK, BUSY, PERMISSION, LANGUAGE, AUDIO, TRANSCRIPTION, UNAVAILABLE;
 
     /** The one-line inline message. */
     val message: String
         get() = when (this) {
             NO_MATCH -> tr("Didn't catch that. Try again", "잘 못 들었어요. 다시 말해 주세요")
+            TRANSCRIPTION -> tr("Transcription failed. Check voice settings", "음성 변환에 실패했어요. 음성 설정을 확인해 주세요")
             NETWORK -> tr("No connection for voice input", "음성 인식에 연결할 수 없어요")
             BUSY -> tr("Voice input is busy. Try again in a moment", "음성 인식이 사용 중이에요. 잠시 후 다시 해 주세요")
             PERMISSION -> tr("Allow the microphone to talk to me", "말하려면 마이크 권한을 허용해 주세요")
