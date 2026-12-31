@@ -10,7 +10,7 @@ export function home(lang) {
   const readme = `${REPO}/blob/main/${L.readme}`
   const doc = (p) => `${REPO}/blob/main/${p}`
   const privacy = doc(lang === 'ko' ? 'docs/ko/PRIVACY.md' : 'docs/PRIVACY.md')
-  const beta = '1.0.0 Beta 1'
+  const beta = '1.0.0 Beta 2'
 
   const title = t(
     'OpenPhoneUse | 안드로이드 폰을 대신 조작하는 오픈소스 AI 에이전트 앱',
@@ -204,7 +204,7 @@ ${buddyDefs}
       <input type="range" min="0" max="${media === 'ko' ? 13 : 21}" value="0" step="0.1" aria-label="${t('시연 재생 위치', 'Demo playback position', 'デモの再生位置', '演示播放进度')}">
       <time>0:${media === 'ko' ? 13 : 21}</time>
     </div>
-    <p class="cap" id="demo-note">${t(`실제 배민 앱에서 GPT-6.3 Astra로 찍었습니다. 기다리는 부분은 잘랐고, 실제로는 21초 걸렸습니다. 에뮬레이터, ${beta}.`, `A real run with GPT-6.3 Astra. The waiting is cut out; it took 45 seconds. Android emulator, ${beta}.`, `GPT-6.3 Astra による実際の動作です。待ち時間はカットしており、実際は 45 秒かかりました。Android エミュレーター、${beta}（英語表示）。`, `GPT-6.3 Astra 的真实运行。剪掉了等待部分，实际用时 45 秒。安卓模拟器，${beta}（英文界面）。`)}</p>
+    <p class="cap" id="demo-note">${t(`실제 배민 앱에서 GPT-6.3 Astra로 찍었습니다. 기다리는 부분은 잘랐고, 실제로는 21초 걸렸습니다. 에뮬레이터, 1.0.0 Beta 1.`, `A real run with GPT-6.3 Astra. The waiting is cut out; it took 45 seconds. Android emulator, 1.0.0 Beta 1.`, `GPT-6.3 Astra による実際の動作です。待ち時間はカットしており、実際は 45 秒かかりました。Android エミュレーター、1.0.0 Beta 1（英語表示）。`, `GPT-6.3 Astra 的真实运行。剪掉了等待部分，实际用时 45 秒。安卓模拟器，1.0.0 Beta 1（英文界面）。`)}</p>
   </div>
   <video id="order" controls playsinline muted preload="metadata" width="720" height="1440" poster="${base}site/app/demo-${media}.webp" src="${base}site/app/demo-${media}.mp4" aria-describedby="demo-note" aria-label="${t('배달의민족을 열고 피자를 눌러 최소주문 없는 메뉴 두 개와 가격을 찾아 답하는 화면 녹화', 'Screen recording: asked to get ready for bed, it sets a 6:40 alarm, turns on Do Not Disturb and dark mode, then reports back', '寝る前の設定を頼むと、6:40 のアラームを設定し、サイレントモードとダークモードをオンにして結果を伝える画面録画', '录屏：收到睡前设置的请求后，设好 6:40 的闹钟，打开勿扰和深色模式，然后汇报结果')}"></video>
 </section>
@@ -254,7 +254,7 @@ ${buddyDefs}
       <button type="button" aria-label="${t('다음 화면', 'Next screen', '次の画面', '下一张')}">${icon('back')}</button>
     </div>
     <ul class="shots" tabindex="0" aria-label="${t('앱 화면', 'App screens', 'アプリの画面', '应用界面')}">${shots.map(([id, h, d, alt]) => `<li><picture><source srcset="${base}site/app/${id}-${media}-dark.webp" media="(prefers-color-scheme: dark)"><img src="${base}site/app/${id}-${media}-light.webp" width="720" height="1600" loading="lazy" alt="${alt}"></picture><h3>${h}</h3><p>${d}</p></li>`).join('')}</ul>
-    <p class="note">${t(`${beta} 앱을 그대로 캡처한 화면이고, 장소와 일정은 예시입니다.`, `Unedited captures of ${beta}, with sample places and events.`, `${beta} の英語表示の画面をそのままキャプチャしたもので、場所と予定は例です。アプリの表示言語は英語と韓国語です。`, `${beta} 英文界面的原始截图，地点和日程均为示例。应用界面目前提供英文和韩文。`)}</p>
+    <p class="note">${t(`1.0.0 Beta 1 앱을 그대로 캡처한 화면이고, 장소와 일정은 예시입니다.`, `Unedited captures of 1.0.0 Beta 1, with sample places and events.`, `1.0.0 Beta 1 の英語表示の画面をそのままキャプチャしたもので、場所と予定は例です。アプリの表示言語は英語と韓国語です。`, `1.0.0 Beta 1 英文界面的原始截图，地点和日程均为示例。应用界面目前提供英文和韩文。`)}</p>
   </div>
 </section>
 
@@ -267,7 +267,7 @@ ${buddyDefs}
       <svg class="wire" aria-hidden="true"><path/><circle r="4"/><circle r="4"/><circle r="4"/></svg>
       <div class="to" role="group" aria-label="${t('모델 고르기', 'Choose a model', 'モデルを選ぶ', '选择模型')}">${models.map(([n, who, d], i) => `<button type="button" data-model aria-pressed="${i === 0}"><b>${n}</b><span><span class="whois">${t(`받는 곳: ${who}`, `Goes to ${who}`, `送信先：${who}`, `发往：${who}`)}</span>${d}</span></button>`).join('')}</div>
     </div>
-    <p class="note">${t(`장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 폰의 음성 인식 서비스를 거칩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="${privacy}">무엇이 폰 밖으로 나가는지 보기</a>`, `Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation goes through your phone’s speech service. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="${privacy}">See everything that leaves the phone</a>`, `場所の検索と地図には OpenStreetMap を使い、自分で接続したサービスにはそのサービスへ送る内容が届きます。音声入力はスマホの音声認識サービスを通ります。API キーとログイン情報は Android Keystore の鍵で暗号化してスマホに保存します。<a href="${privacy}">スマホの外に出るものを見る（英語）</a>`, `搜索地点和看地图使用 OpenStreetMap；你连接的服务会收到你发给它的内容。语音输入经过手机的语音识别服务。API 密钥和登录信息用安卓 Keystore 密钥加密后保存在手机上。<a href="${privacy}">查看哪些内容会离开手机（英文）</a>`)}</p>
+    <p class="note">${t(`장소를 찾거나 지도를 볼 때는 OpenStreetMap을 쓰고, 직접 연결한 서비스에는 그 서비스로 보낼 내용이 전달됩니다. 음성 입력은 기본적으로 폰의 음성 인식 서비스를 사용하며, 외부 서버를 선택하면 녹음이 그 서버로 전송됩니다. API 키와 로그인 정보는 안드로이드 키스토어 키로 암호화해 폰에 둡니다. <a href="${privacy}">무엇이 폰 밖으로 나가는지 보기</a>`, `Place searches and maps use OpenStreetMap, and services you connect receive what you send them. Dictation uses your phone’s speech service unless you choose an external transcription server. API keys and tokens stay on the phone, encrypted with an Android Keystore key. <a href="${privacy}">See everything that leaves the phone</a>`, `場所の検索と地図には OpenStreetMap を使い、自分で接続したサービスにはそのサービスへ送る内容が届きます。音声入力は通常スマホの音声認識サービスを使います。外部サーバーを選ぶと録音がそのサーバーに送信されます。API キーとログイン情報は Android Keystore の鍵で暗号化してスマホに保存します。<a href="${privacy}">スマホの外に出るものを見る（英語）</a>`, `搜索地点和看地图使用 OpenStreetMap；你连接的服务会收到你发给它的内容。语音输入默认使用手机的语音识别服务。选择外部服务器后，录音会发送到该服务器。API 密钥和登录信息用安卓 Keystore 密钥加密后保存在手机上。<a href="${privacy}">查看哪些内容会离开手机（英文）</a>`)}</p>
   </div>
 </section>
 
@@ -283,7 +283,7 @@ ${buddyDefs}
 <section class="sky-dive" id="skydive">
   <div class="wrap divegrid">
     <div>
-      <p class="flag">${t(`선택 기능 · ${beta}부터`, `Optional · new in ${beta}`, `オプション機能・${beta} から`, `可选功能 · ${beta} 起提供`)}</p>
+      <p class="flag">${t(`선택 기능 · 1.0.0 Beta 1부터`, `Optional · new in 1.0.0 Beta 1`, `オプション機能・1.0.0 Beta 1 から`, `可选功能 · 1.0.0 Beta 1 起提供`)}</p>
       <h2>Skydive</h2>
       <p class="lead">${t('ChatGPT 요금제에 OpenAI Skydive가 있다면, 하늘색 버디를 다른 앱 위에 띄워 두고 화면을 함께 보며 말이나 글로 시킬 수 있습니다.', 'If your ChatGPT plan includes OpenAI Skydive, float it over any app. It watches the screen with you and takes instructions by voice or typing.', 'ChatGPT のプランに OpenAI Skydive が含まれていれば、水色のバディをほかのアプリの上に浮かべ、画面を一緒に見ながら声や文字で頼めます。', '如果你的 ChatGPT 套餐包含 OpenAI Skydive，就能让天蓝色的小伙伴浮在其他应用上方，和你一起看屏幕，听你用语音或文字下指令。')}</p>
       <p class="hint">${t('버디를 끌어 보세요. 가까운 쪽 가장자리에 붙습니다.', 'Drag it. It settles on the nearer edge.', 'バディをドラッグしてみてください。近いほうの端にくっつきます。', '拖动试试，它会贴到较近的一侧。')}</p>
