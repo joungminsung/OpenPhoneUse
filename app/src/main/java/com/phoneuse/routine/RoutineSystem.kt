@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.location.LocationManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.phoneuse.R
 import com.phoneuse.app.AppGraph
@@ -223,10 +224,8 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
         // Paused place routines look again on every tick (one comes every PLACES_RETRY_MS while paused).
         if (RoutinePlan.retryPlaces(store.placesPaused, locationOn())) syncFences(force = true)
         setNextAlarm()
-        for (d in due) if (d.late) Log.i(TAG, "skipped late time run of ${d.routineId}") else handle(RoutineEvent.TimeDue(d.routineId))
-        for (f in dueFires) {
-            if (nowMs - f.at <= RoutinePlan.LATE_MAX_MS && f.startsAt > nowMs) handle(RoutineEvent.EventSoon(f.routineId, f.title, f.location, f.startsAt))
-        }
+        for (d in due) if (d.late) Log.i(TAG, "skipped late time run of ${d.routineId}")
+        dispatchTick(due, dueFires, nowMs, SystemClock::elapsedRealtime, ::handle)
     }
 
     private fun setNextAlarm() {
@@ -303,9 +302,12 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
         scope.launch { eventLock.withLock { decide(routine, RoutineEvent.Manual) } }
     }
 
-    private suspend fun handle(event: RoutineEvent) = eventLock.withLock {
+    private suspend fun handle(
+        event: RoutineEvent,
+        deadline: Long = SystemClock.elapsedRealtime() + RECONNECT_WAIT_MS,
+    ) = eventLock.withLock {
         val stateBefore = store.inside
-        for (r in store.all()) decide(r, event)
+        for (r in store.all()) decide(r, event, deadline = deadline)
         if (event is RoutineEvent.PlaceCrossed) store.inside = RoutineEngine.afterCrossing(stateBefore, event.routineId, event.edge)
     }
 
@@ -317,8 +319,27 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
     )
 
     /** [checkAs] is what the decision looks at; the run itself (its prompt, its trust) always uses [event]. */
-    private suspend fun decide(r: Routine, event: RoutineEvent, checkAs: RoutineEvent = event) {
-        when (RoutineEngine.shouldRun(r, checkAs, ZonedDateTime.now(), state())) {
+    private suspend fun decide(
+        r: Routine,
+        event: RoutineEvent,
+        checkAs: RoutineEvent = event,
+        deferred: Boolean = false,
+        deadline: Long = SystemClock.elapsedRealtime() + RECONNECT_WAIT_MS,
+    ) {
+        val decision = routineDecision(r, checkAs, deferred, ZonedDateTime::now, ::state, store::get) {
+            awaitRoutineService(PhoneUseAccessibilityService.connected, deadline - SystemClock.elapsedRealtime()) {
+                PhoneUseAccessibilityService.instance?.isConnectionLive() == true
+            }
+        }
+        when (decision) {
+            null -> {
+                val reason = tr(
+                    "Accessibility did not reconnect. Check Accessibility and Background autostart.",
+                    "접근성 서비스가 다시 연결되지 않았어요. 접근성과 백그라운드 자동 시작 설정을 확인하세요.",
+                )
+                post(r, reason)
+                record(r, reason)
+            }
             Decision.RUN -> execute(r, event)
             Decision.DEFER -> defer(r, event)
             Decision.NOTIFY_LOCKED -> {
@@ -369,10 +390,7 @@ class RoutineSystem private constructor(private val app: Context) : RoutineHost 
             val next = step.next ?: return@withLock
             eventLock.withLock {
                 val r = store.get(next.routineId)?.takeIf { it.enabled } ?: return@withLock
-                // Deferred runs were already checked against their trigger and cooldown; days, hours and
-                // unlocked-only are looked at again, and a run whose window is over is dropped.
-                if (next.event != RoutineEvent.Manual && !RoutineEngine.conditionsStillHold(r, ZonedDateTime.now(), state())) return@withLock
-                decide(r, next.event, checkAs = RoutineEvent.Manual)
+                decide(r, next.event, deferred = true)
             }
         }
     }
